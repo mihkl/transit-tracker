@@ -61,21 +61,38 @@ export function useNearbyStops(
     }
 
     setLoading(true);
-    try {
-      const fetched = await Promise.all(
-        nearest.map(async ({ stop, distanceMeters }) => {
-          try {
-            const arrivals = await getStopArrivalsAsync(stop.stopId);
-            return { stop, distanceMeters, arrivals, loading: false };
-          } catch {
-            return { stop, distanceMeters, arrivals: [] as StopArrival[], loading: false };
-          }
-        }),
-      );
-      setResults(fetched);
-    } finally {
-      setLoading(false);
-    }
+
+    // Show stops immediately; preserve existing arrivals on refresh cycles
+    setResults((prev) =>
+      nearest.map(({ stop, distanceMeters }) => {
+        const existing = prev.find((r) => r.stop.stopId === stop.stopId);
+        return {
+          stop,
+          distanceMeters,
+          arrivals: existing?.arrivals ?? [],
+          loading: existing == null,
+        };
+      }),
+    );
+
+    await Promise.all(
+      nearest.map(async ({ stop, distanceMeters }) => {
+        try {
+          const arrivals = await getStopArrivalsAsync(stop.stopId);
+          setResults((prev) =>
+            prev.map((r) => (r.stop.stopId === stop.stopId ? { ...r, arrivals, loading: false } : r)),
+          );
+        } catch {
+          setResults((prev) =>
+            prev.map((r) =>
+              r.stop.stopId === stop.stopId ? { ...r, arrivals: [] as StopArrival[], loading: false } : r,
+            ),
+          );
+        }
+      }),
+    );
+
+    setLoading(false);
   }, [nearest]);
 
   useEffect(() => {

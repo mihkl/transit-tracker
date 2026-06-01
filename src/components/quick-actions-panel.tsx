@@ -94,7 +94,7 @@ export function QuickActionsPanel() {
       </div>
 
       <div className="space-y-3">
-        {nearbyStops.map(({ stop, distanceMeters, arrivals }) => {
+        {nearbyStops.map(({ stop, distanceMeters, arrivals, loading: stopLoading }) => {
           const color = stopAccentColor(stop);
 
           return (
@@ -146,7 +146,13 @@ export function QuickActionsPanel() {
                 </div>
               )}
 
-              {arrivals.length === 0 && (
+              {arrivals.length === 0 && stopLoading && (
+                <div className="mt-3 flex items-center gap-2">
+                  <div className="w-3.5 h-3.5 border-2 border-foreground/15 border-t-foreground/40 rounded-full animate-spin" />
+                </div>
+              )}
+
+              {arrivals.length === 0 && !stopLoading && (
                 <div className="mt-3 text-[14px] text-foreground/40 font-medium">
                   No upcoming arrivals
                 </div>
