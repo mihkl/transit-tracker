@@ -3,7 +3,6 @@
 import { headers } from "next/headers";
 import { transitState } from "@/server/transit-state";
 import { isConfigured, computeRoutesAsync, decodePolyline } from "@/server/google-routes";
-import { matchTransitLegAsync } from "@/server/delay-matcher";
 import type {
   ItineraryStop,
   MultiRoutePlanRequest,
@@ -34,10 +33,6 @@ interface RoutePlanActionResult {
 interface MultiRoutePlanActionResult {
   data: MultiRoutePlanResponse | null;
   error: string | null;
-}
-
-interface RouteAssemblyOptions {
-  includeRealtime?: boolean;
 }
 
 async function ensureRoutePlanningAvailableAsync(clientId?: string) {
@@ -142,10 +137,7 @@ function getRouteWindow(route: PlannedRoute, fallback: { departureTime?: string;
   };
 }
 
-async function buildRoutePlanResponseAsync(
-  req: RoutePlanRequest,
-  { includeRealtime = true }: RouteAssemblyOptions = {},
-) {
+async function buildRoutePlanResponseAsync(req: RoutePlanRequest) {
   const googleResponse = await computeRoutesAsync(
     req.originLat,
     req.originLng,
@@ -208,15 +200,6 @@ async function buildRoutePlanResponseAsync(
           leg.arrivalStopLat = arrivalLat;
           leg.arrivalStopLng = arrivalLng;
 
-          if (includeRealtime) {
-            leg.delay =
-              (await matchTransitLegAsync(
-                leg.lineNumber,
-                departureLat,
-                departureLng,
-                leg.scheduledDeparture,
-              )) ?? undefined;
-          }
         } else {
           leg.mode = "WALK";
           if (step.distanceMeters < 50 || step.staticDuration === "0s" || !step.staticDuration) {
@@ -392,9 +375,7 @@ export async function planMultiRouteAsync(
             : { arrivalTime: requiredArrivalTime }),
         };
 
-        const routeResponse = await buildRoutePlanResponseAsync(singleRequest, {
-          includeRealtime: true,
-        });
+        const routeResponse = await buildRoutePlanResponseAsync(singleRequest);
         const route = routeResponse.routes[0];
 
         if (!route) {
@@ -458,9 +439,7 @@ export async function planMultiRouteAsync(
         routingPreference,
       };
 
-      const routeResponse = await buildRoutePlanResponseAsync(singleRequest, {
-        includeRealtime: true,
-      });
+      const routeResponse = await buildRoutePlanResponseAsync(singleRequest);
       const route = routeResponse.routes[0];
 
       if (!route) {
